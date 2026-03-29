@@ -1,0 +1,14 @@
+[project]
+name = "yt-playlists-from-karaoke-services"
+version = "0.1.0"
+description = "Sync liked songs between YouTube Music and Singa karaoke"
+requires-python = ">=3.11"
+dependencies = [
+    "typer>=0.12",
+    "rich>=13",
+    "requests>=2.33",
+    "ytmusicapi>=1.7",
+    "thefuzz>=0.22",
+    "python-levenshtein>=0.25",
+    "beautifulsoup4>=4.12",
+]

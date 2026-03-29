@@ -1,0 +1,10 @@
+curl 'https://music.youtube.com/youtubei/v1/account/account_menu?prettyPrint=false' \
+  -H 'accept: */*' \
+  -H 'accept-language: en-US,en;q=0.9' \
+  -H 'content-type: application/json' \
+  -H 'origin: https://music.youtube.com' \
+  -H 'referer: https://music.youtube.com/' \
+  -H 'user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36' \
+  -H 'x-goog-authuser: 0' \
+  -b 'COOKIE_STRING_HERE' \
+  --data-raw '{}'
