@@ -96,7 +96,8 @@ def _sync_service(
     yt: YTMusic,
     liked: list[dict],
     dry_run: bool,
-    threshold: int
+    threshold: int,
+    with_covers: bool = False,
 ):
     service_name = "KaraFun" if service_id == "karafun" else "Singa"
     ServiceClass = KaraFunClient if service_id == "karafun" else SingaClient
@@ -137,7 +138,7 @@ def _sync_service(
                             artists=artists,
                             match=match,
                         ))
-                else:
+                elif with_covers:
                     # Different artist on service — it's a cover, resolve later
                     covers_to_resolve.append((track, match))
             else:
@@ -146,7 +147,7 @@ def _sync_service(
             progress.advance(task)
 
     # 3. Resolve covers — search YTMusic for the matched artist's version
-    if covers_to_resolve:
+    if covers_to_resolve and with_covers:
         console.print(f"\n[cyan]→[/cyan] Resolving [bold]{len(covers_to_resolve)}[/bold] "
                       f"cover versions on YTMusic...")
 
@@ -229,6 +230,7 @@ def _sync_service(
 
     # Deduplicate video_ids locally (preserves order)
     unique_video_ids = list(dict.fromkeys(video_ids))
+    duplicates_count = len(video_ids) - len(unique_video_ids)
 
     # Add items in chunks to avoid YouTube API limits
     added_count = 0
@@ -245,19 +247,29 @@ def _sync_service(
             # duplicates=True prevents the API from failing the entire batch with a "Duplicate" confirm dialog
             res = yt.add_playlist_items(playlist_id, chunk, duplicates=True)
             
-            # Note: ytmusicapi returns dict on success, might throw or return STATUS_FAILED on too many
             if isinstance(res, dict) and res.get("status") == "STATUS_SUCCEEDED":
                 added_count += len(chunk)
+            else:
+                error_msg = res.get("status") if isinstance(res, dict) else "Unknown error"
+                console.print(f"\n[yellow]⚠[/yellow] Failed to add chunk starting at {i} ({error_msg})")
             
             progress.advance(task, advance=len(chunk))
 
     console.rule()
-    console.print(
-        f"[green]✓[/green] Attempted adding [bold]{len(video_ids)}[/bold] songs, "
-        f"successfully added [bold]{added_count}[/bold] "
-        f"to [bold]{playlist_name}[/bold] "
-        f"({len(direct)} direct + {len(covers)} covers)\n"
+    if duplicates_count > 0:
+        console.print(f"  [dim]Filtered {duplicates_count} duplicate matches.[/dim]")
+    
+    success_msg = (
+        f"[green]✓[/green] Successfully added [bold]{added_count}[/bold] "
+        f"out of [bold]{len(unique_video_ids)}[/bold] unique songs "
+        f"to [bold]{playlist_name}[/bold]"
     )
+    if with_covers:
+        success_msg += f" ({len(direct)} direct + {len(covers)} covers)"
+    else:
+        success_msg += f" ({len(direct)} direct matches)"
+    
+    console.print(success_msg + "\n")
 
 
 @app.command()
@@ -266,6 +278,7 @@ def main(
         "singa,karafun", "--service", help="Which karaoke catalog to search (e.g. singa,karafun)"
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show matches without creating playlist"),
+    with_covers: bool = typer.Option(False, "--with-covers", help="Search for and add cover versions when exact artist isn't found"),
     threshold: int = typer.Option(80, "--threshold", help="Minimum match score 0–100"),
     limit: Optional[int] = typer.Option(None, "--limit", help="Max liked songs to process"),
 ):
@@ -273,8 +286,8 @@ def main(
     Fetch your YTMusic liked songs, search each on Singa/Karafun, and create
     a YTMusic playlist of songs that are available on the catalog.
 
-    When the catalog has a cover version (same song, different artist), the script
-    searches YTMusic for that cover and adds it to the playlist too.
+    By default, only exact artist matches are added. Use --with-covers to also 
+    search for and add cover versions from other artists.
     """
     # 1. Fetch liked songs ONCE
     console.print("[cyan]→[/cyan] Fetching liked songs from YouTube Music...")
@@ -301,7 +314,8 @@ def main(
             yt=yt,
             liked=liked,
             dry_run=dry_run,
-            threshold=threshold
+            threshold=threshold,
+            with_covers=with_covers
         )
 
 
