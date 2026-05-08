@@ -33,8 +33,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from match import MatchResult, best_match, _normalize
 from singa import SingaClient
 from karafun import KaraFunClient
+from songbookdb import SongbookDBClient
 
-app = typer.Typer(help="Find YTMusic liked songs available on Singa/KaraFun")
+app = typer.Typer(help="Find YTMusic liked songs available on Singa/KaraFun/SongbookDB")
 console = Console()
 
 HEADERS_FILE = ROOT / "headers_auth.json"
@@ -98,9 +99,21 @@ def _sync_service(
     dry_run: bool,
     threshold: int,
     with_covers: bool = False,
+    dj_code: str = None,
 ):
-    service_name = "KaraFun" if service_id == "karafun" else "Singa"
-    ServiceClass = KaraFunClient if service_id == "karafun" else SingaClient
+    if service_id == "songbookdb" and not dj_code:
+        console.print("[red]Error: --dj-code must be provided when using the songbookdb service.[/red]")
+        raise typer.Exit(1)
+
+    if service_id == "karafun":
+        service_name = "KaraFun"
+        ServiceClass = KaraFunClient
+    elif service_id == "songbookdb":
+        service_name = f"SongbookDB ({dj_code})"
+        ServiceClass = lambda: SongbookDBClient(dj_code)
+    else:
+        service_name = "Singa"
+        ServiceClass = SingaClient
     
     playlist_name = f"On {service_name} 🎤"
 
@@ -275,15 +288,16 @@ def _sync_service(
 @app.command()
 def main(
     service: str = typer.Option(
-        "singa,karafun", "--service", help="Which karaoke catalog to search (e.g. singa,karafun)"
+        "singa,karafun", "--service", help="Which karaoke catalog to search (e.g. singa,karafun,songbookdb)"
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show matches without creating playlist"),
     with_covers: bool = typer.Option(False, "--with-covers", help="Search for and add cover versions when exact artist isn't found"),
     threshold: int = typer.Option(80, "--threshold", help="Minimum match score 0–100"),
     limit: Optional[int] = typer.Option(None, "--limit", help="Max liked songs to process"),
+    dj_code: Optional[str] = typer.Option(None, "--dj-code", help="DJ Code for SongbookDB"),
 ):
     """
-    Fetch your YTMusic liked songs, search each on Singa/Karafun, and create
+    Fetch your YTMusic liked songs, search each on Singa/Karafun/SongbookDB, and create
     a YTMusic playlist of songs that are available on the catalog.
 
     By default, only exact artist matches are added. Use --with-covers to also 
@@ -305,7 +319,7 @@ def main(
     services = [s.strip().lower() for s in service.split(",")]
     
     for s in services:
-        if s not in ["singa", "karafun"]:
+        if s not in ["singa", "karafun", "songbookdb"]:
             console.print(f"[red]Unknown service: {s}[/red]")
             continue
             
@@ -315,7 +329,8 @@ def main(
             liked=liked,
             dry_run=dry_run,
             threshold=threshold,
-            with_covers=with_covers
+            with_covers=with_covers,
+            dj_code=dj_code
         )
 
 

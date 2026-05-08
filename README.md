@@ -3,13 +3,14 @@
 > [!WARNING]
 > **Disclaimer:** This project is provided "as is" as an example of API automation intended purely for the author's own personal, non-commercial use. It is not an officially supported tool.
 
-Automatically scan your YouTube Music "Liked Songs" against popular karaoke catalogs (Singa & KaraFun) and automatically generate cleanly sorted YTMusic playlists containing only the songs that are available to sing at karaoke!
+Automatically scan your YouTube Music "Liked Songs" against popular karaoke catalogs (Singa, KaraFun, & SongbookDB) and automatically generate cleanly sorted YTMusic playlists containing only the songs that are available to sing at karaoke!
 
 When the script finds a "cover version" in the karaoke catalog (e.g., they only have the Glee version instead of the original), it automatically searches YouTube Music for that specific cover version and adds it to your playlist so you can practice exactly what you'll be singing.
 
 ## Supported Karaoke Services
 - **Singa** (`--service singa`) - Default
-- **KaraFun** (`--service karafun`)
+- **KaraFun** (`--service karafun`) - Default
+- **SongbookDB** (`--service songbookdb --dj-code <KJ_CODE>`)
 
 ## Setup
 
@@ -38,7 +39,7 @@ python scripts/ytmusic_auth.py
 *(This safely strips your cURL command into a `headers_auth.json` file which the sync script uses).*
 
 ### Note on Karaoke Auth
-**No authentication is required for Singa or KaraFun!** The script uses their unauthenticated web catalogs to perform its fuzzy matching, so you don't need any API keys for either service.
+**No authentication is required for any of the supported services!** The script uses their unauthenticated web catalogs and APIs to perform its fuzzy matching, so you don't need any API keys.
 
 ## Usage
 
@@ -56,7 +57,8 @@ python scripts/sync.py --service singa
 ```
 
 **Advanced Options:**
-- `--service singa,karafun`: Pass a comma-separated list of services to process
+- `--service singa,karafun,songbookdb`: Pass a comma-separated list of services to process
+- `--dj-code <KJ_CODE>`: Specify the KJ code when using the `songbookdb` service (e.g. `--dj-code sultan`).
 - `--limit 100`: Only process your 100 most recently liked songs
 - `--threshold 85`: Set stricter fuzzy matching for title/artist (default 80)
 - `--dry-run`: Evaluate matches and print the output tables without actually creating the playlist
