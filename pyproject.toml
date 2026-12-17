@@ -9,6 +9,7 @@ dependencies = [
     "requests>=2.33",
     "ytmusicapi>=1.7",
     "thefuzz>=0.22",
+    "rapidfuzz>=3.9",
     "python-levenshtein>=0.25",
     "beautifulsoup4>=4.12",
 ]

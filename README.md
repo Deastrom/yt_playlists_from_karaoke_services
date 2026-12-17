@@ -18,7 +18,7 @@ When the script finds a "cover version" in the karaoke catalog (e.g., they only 
 Requires Python 3.11+. Install the required libraries locally:
 ```bash
 # If using pip:
-pip install typer rich requests ytmusicapi thefuzz python-levenshtein beautifulsoup4
+pip install typer rich requests ytmusicapi thefuzz rapidfuzz python-levenshtein beautifulsoup4
 
 # Or if using mise/uv:
 mise trust
@@ -43,7 +43,7 @@ python scripts/ytmusic_auth.py
 
 ## Usage
 
-Run the main synchronization script natively. It caches catalog searches locally in a fast SQLite database `.cache/` to make reruns virtually instantaneous!
+Run the main synchronization script natively. Singa and SongbookDB cache catalog searches in `.cache/`. KaraFun downloads its public CSV catalog once per run and matches songs locally.
 
 **Default Run (Singa & KaraFun):**
 ```bash

@@ -1,85 +1,73 @@
 #!/usr/bin/env python3
-"""
-karafun.py — KaraFun search client (unauthenticated web scraper).
+"""Search KaraFun's downloadable song catalog locally."""
 
-Scrapes KaraFun's website search results since they lack a public API.
-Returns output identical to SingaClient so it's a drop-in replacement.
-"""
+import csv
+from io import StringIO
 
-import json
-import sqlite3
-from pathlib import Path
-from typing import Any
 import requests
-from bs4 import BeautifulSoup
+from rapidfuzz import fuzz, process
 
-CACHE_FILE = Path(__file__).parent.parent / ".cache" / "karafun.db"
+if __package__:
+    from .match import _normalize
+else:
+    from match import _normalize
+
+CATALOG_URL = "https://www.karafun.com/cl/3107312/bf198d81f1153cad9e8b9ec7bce8b9b9/"
+
+
+def _search_key(title: str, artist: str = "") -> str:
+    words = _normalize(title).split() + _normalize(artist).split()
+    return " ".join(sorted(words))
 
 
 class KaraFunClient:
     def __init__(self):
-        self._session = requests.Session()
-        self._session.headers.update({
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        })
-        
-        # Setup SQLite cache
-        CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(CACHE_FILE)
-        self._db.execute(
-            "CREATE TABLE IF NOT EXISTS cache (query_key TEXT PRIMARY KEY, results_json TEXT)"
-        )
+        response = requests.get(CATALOG_URL, timeout=30)
+        response.raise_for_status()
+
+        reader = csv.DictReader(StringIO(response.content.decode("utf-8-sig")), delimiter=";")
+        if not {"Id", "Title", "Artist"}.issubset(reader.fieldnames or ()):
+            raise ValueError("KaraFun returned an unexpected catalog format.")
+
+        self._songs = [
+            {"id": row["Id"], "name": row["Title"], "artists": [{"name": row["Artist"]}]}
+            for row in reader
+            if row["Id"] and row["Title"] and row["Artist"]
+        ]
+        if not self._songs:
+            raise ValueError("KaraFun returned an empty catalog.")
+
+        self._search_keys = [
+            _search_key(song["name"], song["artists"][0]["name"])
+            for song in self._songs
+        ]
 
     def search_songs(
         self,
         query: str,
-        page_size: int = 25,  # KaraFun web search doesn't easily paginate parameters, but we just take top N anyway
+        page_size: int = 25,
         page: int = 1,
         market: str = "US",
+        *,
+        artist: str = "",
     ) -> list[dict]:
-        """Search for songs on KaraFun web catalog. Returns list of song objects simulating Singa."""
-        cache_key = f"{query}"
-        cursor = self._db.execute("SELECT results_json FROM cache WHERE query_key = ?", (cache_key,))
-        row = cursor.fetchone()
-        if row:
-            return json.loads(row[0])
+        """Return the strongest title-and-artist candidates for the shared matcher."""
+        key = _search_key(query, artist)
+        if not key:
+            return []
 
-        resp = self._session.get(
-            f"https://www.karafun.com/search/?query={query}",
-            timeout=15,
+        results = process.extract(
+            key,
+            self._search_keys,
+            scorer=fuzz.ratio,
+            score_cutoff=50,
+            limit=page * page_size,
         )
-        resp.raise_for_status()
-        
-        soup = BeautifulSoup(resp.text, 'html.parser')
-        items = []
-        
-        for song in soup.select('.song'):
-            title_el = song.select_one('a.text-label-title')
-            artist_el = song.select_one('a.text-label-subtitle')
-            
-            if title_el and artist_el:
-                items.append({
-                    "id": title_el.get('href', ''),
-                    "name": title_el.get_text(strip=True),
-                    "artists": [{"name": artist_el.get_text(strip=True)}]
-                })
-                if len(items) >= page_size:
-                    break
-
-        self._db.execute(
-            "INSERT OR REPLACE INTO cache (query_key, results_json) VALUES (?, ?)",
-            (cache_key, json.dumps(items)),
-        )
-        self._db.commit()
-
-        return items
-
-    def close(self):
-        self._session.close()
-        self._db.close()
+        offset = (page - 1) * page_size
+        return [self._songs[index] for _, _, index in results[offset:]]
 
     def __enter__(self):
         return self
 
     def __exit__(self, *args):
-        self.close()
+        pass

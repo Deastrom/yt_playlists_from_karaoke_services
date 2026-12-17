@@ -136,9 +136,13 @@ def _sync_service(
         for track in liked:
             title = track.get("title", "")
             artists = [a["name"] for a in track.get("artists", []) if a.get("name")]
-            query = f"{title} {artists[0]}".strip() if artists else title
+            primary_artist = artists[0] if artists else ""
 
-            results = search_client.search_songs(query, page_size=5)
+            if service_id == "karafun":
+                results = search_client.search_songs(title, page_size=5, artist=primary_artist)
+            else:
+                query = f"{title} {primary_artist}".strip() if primary_artist else title
+                results = search_client.search_songs(query, page_size=5)
             match = best_match(title, artists, results, threshold=threshold)
 
             if match:
